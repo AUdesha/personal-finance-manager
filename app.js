@@ -28,20 +28,21 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const loginForm = document.getElementById('loginForm');
-    if (loginForm) {
-        loginForm.reset();
-        document.getElementById('loginUsername').value = '';
-        document.getElementById('loginPassword').value = '';
-    }
+    document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
+        const input = document.getElementById(toggle.dataset.passwordToggle);
+        const icon = toggle.querySelector('i');
+        if (!input || !icon) {
+            return;
+        }
 
-    const registerForm = document.getElementById('registerForm');
-    if (registerForm) {
-        registerForm.reset();
-        ['registerUsername', 'registerEmail', 'registerPassword', 'registerConfirmPassword'].forEach((id) => {
-            document.getElementById(id).value = '';
+        toggle.addEventListener('click', () => {
+            const isVisible = input.type === 'text';
+            input.type = isVisible ? 'password' : 'text';
+            toggle.setAttribute('aria-pressed', String(!isVisible));
+            toggle.setAttribute('aria-label', isVisible ? 'Show password' : 'Hide password');
+            icon.className = isVisible ? 'bi bi-eye' : 'bi bi-eye-slash';
         });
-    }
+    });
 
     const menuToggle = document.querySelector('[data-menu-toggle]');
     const menuDropdown = document.querySelector('[data-menu-dropdown]');

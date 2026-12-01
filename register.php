@@ -45,30 +45,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/assets/css/style.css'); ?>">
 </head>
 <body>
 <main class="auth-shell">
-    <div class="auth-card">
-        <div class="auth-brand"><i class="bi bi-person-plus"></i></div>
-        <div class="auth-heading">
-            <p>PERSONAL FINANCE MANAGER</p>
-            <h1>Create account</h1>
-            <span>Start tracking your money in a few simple steps.</span>
-        </div>
-        <div>
-            <?php if ($message): ?><div class="alert alert-<?php echo $messageType; ?>"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
-            <form method="POST" id="registerForm" autocomplete="off">
-                <div class="mb-3"><label class="form-label">Username</label><input type="text" name="username" id="registerUsername" class="form-control" placeholder="Choose a username" value="" autocomplete="username" maxlength="50" required></div>
-                <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" id="registerEmail" class="form-control" placeholder="you@example.com" value="" autocomplete="email" maxlength="100" required></div>
-                <div class="mb-3"><label class="form-label">Password</label><input type="password" name="password" id="registerPassword" class="form-control" placeholder="At least 8 characters" value="" autocomplete="new-password" minlength="8" required></div>
-                <div class="mb-3"><label class="form-label">Confirm password</label><input type="password" name="confirm_password" id="registerConfirmPassword" class="form-control" placeholder="Repeat your password" value="" autocomplete="new-password" minlength="8" required></div>
-                <button class="btn btn-primary w-100 auth-submit"><i class="bi bi-person-plus"></i> Create account</button>
+    <section class="auth-card auth-card-register">
+        <aside class="auth-aside">
+            <a class="auth-brand" href="index.php" aria-label="Personal Finance Manager home"><i class="bi bi-wallet2"></i></a>
+            <p class="auth-aside-kicker">PERSONAL FINANCE MANAGER</p>
+            <h2>Start with a<br>clear picture.</h2>
+            <p class="auth-aside-copy">Build better money habits one simple step at a time.</p>
+            <ul class="auth-benefits">
+                <li><i class="bi bi-check-circle"></i> Track income and expenses</li>
+                <li><i class="bi bi-check-circle"></i> Plan budgets that work for you</li>
+                <li><i class="bi bi-check-circle"></i> Save toward what matters</li>
+            </ul>
+        </aside>
+        <section class="auth-content" aria-labelledby="authTitle">
+            <div class="auth-heading">
+                <p>GET STARTED</p>
+                <h1 id="authTitle">Create your account</h1>
+                <span>It only takes a moment to get set up.</span>
+            </div>
+            <?php if ($message): ?><div class="alert alert-<?php echo $messageType; ?>" role="alert"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
+            <form method="POST" id="registerForm" autocomplete="on">
+                <div class="auth-field">
+                    <label class="form-label" for="registerUsername">Username</label>
+                    <input type="text" name="username" id="registerUsername" class="form-control" placeholder="Choose a username" autocomplete="username" minlength="3" maxlength="50" aria-describedby="usernameHint" required>
+                    <small class="auth-hint" id="usernameHint">Use 3-50 letters, numbers, or underscores.</small>
+                </div>
+                <div class="auth-field">
+                    <label class="form-label" for="registerEmail">Email address</label>
+                    <input type="email" name="email" id="registerEmail" class="form-control" placeholder="you@example.com" autocomplete="email" maxlength="100" required>
+                </div>
+                <div class="auth-field">
+                    <label class="form-label" for="registerPassword">Password</label>
+                    <div class="auth-password-field">
+                        <input type="password" name="password" id="registerPassword" class="form-control" placeholder="Create a password" autocomplete="new-password" minlength="8" aria-describedby="passwordHint" required>
+                        <button class="password-visibility" type="button" data-password-toggle="registerPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <small class="auth-hint" id="passwordHint">Use at least 8 characters.</small>
+                </div>
+                <div class="auth-field">
+                    <label class="form-label" for="registerConfirmPassword">Confirm password</label>
+                    <div class="auth-password-field">
+                        <input type="password" name="confirm_password" id="registerConfirmPassword" class="form-control" placeholder="Enter the same password again" autocomplete="new-password" minlength="8" required>
+                        <button class="password-visibility" type="button" data-password-toggle="registerConfirmPassword" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i></button>
+                    </div>
+                </div>
+                <button class="btn btn-primary w-100 auth-submit" type="submit"><i class="bi bi-person-plus"></i> Create account</button>
             </form>
-            <p class="text-center mt-3 mb-0">Already registered? <a href="login.php">Login</a></p>
-        </div>
-    </main>
-</div>
+            <p class="auth-account-link">Already have an account? <a href="login.php">Sign in</a></p>
+            <p class="auth-privacy"><i class="bi bi-shield-lock"></i> Your password is stored securely.</p>
+        </section>
+    </section>
+</main>
 <script src="app.js"></script>
 </body>
 </html>

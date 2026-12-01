@@ -35,6 +35,12 @@ and open:
 
 http://localhost/personal_finance_manager/
 
+## Login
+
+There are no default or demo login credentials. Create your own account using the
+registration page, then sign in with the username or email address and password you chose.
+Do not add real passwords or account credentials to this README or other project files.
+
 ## CRUD coverage
 
 | Data entity | Create | Read | Update | Delete |
