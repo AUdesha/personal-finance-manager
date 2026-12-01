@@ -1,0 +1,42 @@
+ICT 2308 - DATABASE SYSTEMS MINI PROJECT
+PERSONAL FINANCE MANAGER
+
+1. Project aim
+The project provides a user-friendly web application for managing personal income,
+expenses, accounts, budgets, transfers, categories, notifications, and savings goals.
+
+2. Technologies
+PHP, MySQL, HTML, CSS, JavaScript, Bootstrap, Bootstrap Icons, and PHPMailer.
+
+3. Database normalization
+The schema uses 3NF. Entities are separated into users, accounts, categories,
+transactions, budgets, notifications, savings goals, password reset records, and transfers.
+Each table has a primary key. Foreign keys represent relationships and prevent orphan data.
+
+4. Example relationships
+- One user has many accounts.
+- One user has many categories.
+- One account and one category belong to each transaction.
+- One category can have a budget for many months.
+- One user can have many savings goals.
+- A transfer has a source account and destination account.
+
+5. CRUD evidence
+- Accounts: add, view, edit, delete in manage_accounts.php.
+- Categories: add, view, edit, delete in manage_categories.php.
+- Transactions: add, view, edit, delete in add_transaction.php,
+  index.php, edit_transaction.php, and delete_transaction.php.
+- Budgets: create/update/view/remove in set_budget.php.
+- Savings goals: create/view/edit/deposit in savings_goals.php.
+- Profile: view and update in profile.php.
+
+6. Validation and security
+Server-side checks validate required values, positive amounts, identifiers, and data
+ownership. Database writes use prepared statements. Passwords use PHP password hashing.
+Protected pages call require_login(). HTML output is escaped to reduce XSS risk.
+
+7. Setup
+1. Copy the project into XAMPP htdocs.
+2. Start Apache and MySQL.
+3. Import database_schema.sql.
+4. Open http://localhost/personal_finance_manager/.

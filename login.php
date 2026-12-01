@@ -41,22 +41,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-<div class="container mt-5" style="max-width: 440px;">
-    <div class="card shadow-sm">
-        <div class="card-body p-4">
-            <h4 class="fw-bold mb-3">Login</h4>
+<main class="auth-shell">
+    <div class="auth-card">
+        <div class="auth-brand"><i class="bi bi-wallet2"></i></div>
+        <div class="auth-heading">
+            <p>PERSONAL FINANCE MANAGER</p>
+            <h1>Welcome back</h1>
+            <span>Sign in to view and manage your money.</span>
+        </div>
+        <div>
             <?php if (isset($_GET['registered'])): ?><div class="alert alert-success">Registration successful. Please log in.</div><?php endif; ?>
             <?php if (isset($_GET['reset'])): ?><div class="alert alert-success">Password reset successfully. Please log in.</div><?php endif; ?>
             <?php if ($message): ?><div class="alert alert-danger"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
             <form method="POST" id="loginForm" autocomplete="off">
-                <div class="mb-3"><label class="form-label">Username or email</label><input type="text" name="login" id="loginUsername" class="form-control" value="" autocomplete="off" required autofocus></div>
-                <div class="mb-3"><label class="form-label">Password</label><input type="password" name="password" id="loginPassword" class="form-control" value="" autocomplete="new-password" required></div>
-                <button class="btn btn-primary w-100">Login</button>
+                <div class="mb-3"><label class="form-label">Username or email</label><input type="text" name="login" id="loginUsername" class="form-control" placeholder="Enter your username or email" value="" autocomplete="username" required autofocus></div>
+                <div class="mb-3"><label class="form-label">Password</label><input type="password" name="password" id="loginPassword" class="form-control" placeholder="Enter your password" value="" autocomplete="current-password" required></div>
+                <button class="btn btn-primary w-100 auth-submit"><i class="bi bi-box-arrow-in-right"></i> Sign in</button>
             </form>
-            <div class="d-flex justify-content-between mt-3 small"><a href="forgot_password.php">Forgot password?</a><a href="register.php">Create an account</a></div>
+            <div class="auth-links"><a href="forgot_password.php">Forgot password?</a><a href="register.php">Create an account</a></div>
         </div>
     </div>
-</div>
+</main>
 <script src="app.js"></script>
 </body>
 </html>

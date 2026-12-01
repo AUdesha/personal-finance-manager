@@ -1,0 +1,29 @@
+PERSONAL FINANCE MANAGER
+ICT 2308 - Database Systems Mini Project
+
+Required software and dependencies
+1. XAMPP 8.2 or later
+2. PHP 8.2 or later
+3. Apache Web Server
+4. MySQL 8.0 or MariaDB (current XAMPP configuration uses MySQL port 3307)
+5. Web browser with JavaScript enabled
+6. Internet connection for Bootstrap and Bootstrap Icons CDN resources
+
+Runtime libraries included in this project
+1. Bootstrap 5.3
+2. Bootstrap Icons 1.11
+3. PHPMailer source files in src/
+
+Setup requirements
+1. Copy this project folder into the XAMPP htdocs directory.
+2. Start Apache and MySQL.
+3. Create/import the database using database_schema.sql or allow config.php to create the required tables automatically.
+4. Configure database values in config.php or a local .env file.
+5. Open http://localhost/personal_finance_manager/ in a web browser.
+
+Default database settings
+DB_HOST=localhost
+DB_PORT=3307
+DB_USER=root
+DB_PASS=
+DB_NAME=personal_finance_manager

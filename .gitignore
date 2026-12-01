@@ -12,3 +12,5 @@ uploads/
 *.gif
 *.webp
 *.sql
+!database_schema.sql
+!migrations/*.sql

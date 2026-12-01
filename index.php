@@ -261,10 +261,11 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
     <?php endif; ?>
 
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 dashboard-welcome">
         <div>
-            <h5 class="fw-bold mb-0">💰 My Finance</h5>
-            <small class="text-muted">Welcome, <?php echo htmlspecialchars($_SESSION['username'] ?? 'User'); ?>!</small>
+            <p class="dashboard-kicker mb-1">MY MONEY OVERVIEW</p>
+            <h1 class="dashboard-title mb-1">Welcome, <?php echo htmlspecialchars($_SESSION['username'] ?? 'User'); ?></h1>
+            <small class="text-muted">Here is how your finances look today.</small>
         </div>
         <div class="dashboard-header-actions">
             <div class="dashboard-profile-menu">
@@ -276,23 +277,23 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
     <!-- ========================================== -->
     <!-- 1. SUMMARY CARDS (Income, Expense, Balance) -->
     <!-- ========================================== -->
-    <div class="row g-3 mb-3">
-        <div class="col-4">
-            <div class="dashboard-card bg-income text-center p-3">
-                <small>Income</small>
-                <h5 class="mb-0">LKR <?php echo number_format($totalIncome, 2); ?></h5>
+    <div class="summary-grid mb-3">
+        <div>
+            <div class="dashboard-card bg-income">
+                <i class="bi bi-arrow-down-left-circle summary-icon"></i>
+                <div><small>Money in</small><h5 class="mb-0">LKR <?php echo number_format($totalIncome, 2); ?></h5></div>
             </div>
         </div>
-        <div class="col-4">
-            <div class="dashboard-card bg-expense text-center p-3">
-                <small>Expenses</small>
-                <h5 class="mb-0">LKR <?php echo number_format($totalExpense, 2); ?></h5>
+        <div>
+            <div class="dashboard-card bg-expense">
+                <i class="bi bi-arrow-up-right-circle summary-icon"></i>
+                <div><small>Money out</small><h5 class="mb-0">LKR <?php echo number_format($totalExpense, 2); ?></h5></div>
             </div>
         </div>
-        <div class="col-4">
-            <div class="dashboard-card bg-balance text-center p-3">
-                <small>Balance</small>
-                <h5 class="mb-0">LKR <?php echo number_format($balance, 2); ?></h5>
+        <div>
+            <div class="dashboard-card bg-balance">
+                <i class="bi bi-wallet2 summary-icon"></i>
+                <div><small>Available balance</small><h5 class="mb-0">LKR <?php echo number_format($balance, 2); ?></h5></div>
             </div>
         </div>
     </div>
@@ -300,15 +301,18 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
     <!-- ========================================== -->
     <!-- 2. ACCOUNT BALANCES (Shows each account) -->
     <!-- ========================================== -->
-    <div class="mb-3">
-        <small class="text-muted fw-bold"><i class="bi bi-wallet2"></i> Your Accounts</small>
-        <div class="row g-2 mt-1">
+    <div class="mb-3 dashboard-section">
+        <div class="section-heading"><h2><i class="bi bi-wallet2"></i> Your Accounts</h2><a href="manage_accounts.php">Manage</a></div>
+        <div class="accounts-grid">
             <?php while($acc = $accountsResult->fetch_assoc()): ?>
-                <div class="col-4">
-                    <div class="account-card text-center">
-                        <small class="text-muted"><?php echo htmlspecialchars($acc['account_name']); ?></small>
-                        <div class="balance">LKR <?php echo number_format($acc['current_balance'], 2); ?></div>
-                        <small class="text-muted"><?php echo htmlspecialchars($acc['account_type']); ?></small>
+                <div>
+                    <div class="account-card">
+                        <div class="account-icon"><i class="bi <?php echo strtolower($acc['account_type']) === 'cash' ? 'bi-cash-stack' : 'bi-bank'; ?>"></i></div>
+                        <div class="account-copy">
+                            <small><?php echo htmlspecialchars($acc['account_type']); ?></small>
+                            <strong><?php echo htmlspecialchars($acc['account_name']); ?></strong>
+                            <div class="balance">LKR <?php echo number_format($acc['current_balance'], 2); ?></div>
+                        </div>
                     </div>
                 </div>
             <?php endwhile; ?>
@@ -319,8 +323,8 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
     <!-- 3. SAVINGS GOALS (Progress Bars) -->
     <!-- ========================================== -->
     <?php if($goalsResult->num_rows > 0): ?>
-    <div class="mb-3">
-        <small class="text-muted fw-bold"><i class="bi bi-graph-up-arrow"></i> Savings Goals</small>
+    <div class="mb-3 dashboard-section">
+        <div class="section-heading"><h2><i class="bi bi-graph-up-arrow"></i> Savings Goals</h2><a href="savings_goals.php">View all</a></div>
         <?php while($goal = $goalsResult->fetch_assoc()):
             $progress = ($goal['target_amount'] > 0) ? ($goal['current_amount'] / $goal['target_amount']) * 100 : 0;
             $progress = min($progress, 100);
@@ -421,22 +425,24 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
     <!-- ========================================== -->
     <!-- 5. ADD TRANSACTION BUTTON -->
     <!-- ========================================== -->
-    <a href="add_transaction.php" class="btn btn-success btn-lg w-100 rounded-pill shadow mb-4">
-        <i class="bi bi-plus-circle"></i> Add New Income and Expense
-    </a>
-    <a href="transfer.php" class="btn btn-primary btn-lg w-100 rounded-pill shadow mb-4">
-        <i class="bi bi-arrow-left-right"></i> Transfer Between Accounts
-    </a>
-    <a href="set_budget.php" class="btn btn-outline-primary btn-lg w-100 rounded-pill shadow mb-4">
-        <i class="bi bi-wallet2"></i> Update Budgets
-    </a>
+    <div class="quick-actions">
+        <a href="add_transaction.php" class="quick-action quick-action-primary">
+            <i class="bi bi-plus-circle"></i><span><strong>Add transaction</strong><small>Record income or expense</small></span>
+        </a>
+        <a href="transfer.php" class="quick-action">
+            <i class="bi bi-arrow-left-right"></i><span><strong>Move money</strong><small>Transfer between accounts</small></span>
+        </a>
+        <a href="set_budget.php" class="quick-action">
+            <i class="bi bi-pie-chart"></i><span><strong>Set budget</strong><small>Plan monthly spending</small></span>
+        </a>
+    </div>
 
     <!-- ========================================== -->
     <!-- 6. RECENT INCOME AND EXPENSE (With Account Name) -->
     <!-- ========================================== -->
     <div class="card shadow-sm border-0">
         <div class="card-header bg-white fw-bold border-0">
-            <i class="bi bi-clock-history"></i> Recent Income and Expense
+            <i class="bi bi-clock-history"></i> Recent activity
         </div>
         <div class="card-body p-0">
             <?php if ($transResult->num_rows > 0): ?>
@@ -446,7 +452,7 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
                         $amountClass = $isIncome ? 'amount-income' : 'amount-expense';
                         $amountPrefix = $isIncome ? '+' : '-';
                     ?>
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <li class="list-group-item recent-transaction">
                             <div>
                                 <div class="fw-bold"><?php echo htmlspecialchars($row['category_name']); ?></div>
                                 <small class="text-muted">
@@ -494,7 +500,7 @@ $success = isset($_GET['success']) ? $_GET['success'] : '';
             <?php if ($transferResult->num_rows > 0): ?>
                 <ul class="list-group list-group-flush">
                     <?php while($transfer = $transferResult->fetch_assoc()): ?>
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <li class="list-group-item recent-transfer">
                             <div>
                                 <div class="fw-bold">
                                     <?php echo htmlspecialchars($transfer['from_account_name']); ?>

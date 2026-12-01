@@ -48,21 +48,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-<div class="container mt-5" style="max-width: 440px;">
-    <div class="card shadow-sm">
-        <div class="card-body p-4">
-            <h4 class="fw-bold mb-3">Create Account</h4>
+<main class="auth-shell">
+    <div class="auth-card">
+        <div class="auth-brand"><i class="bi bi-person-plus"></i></div>
+        <div class="auth-heading">
+            <p>PERSONAL FINANCE MANAGER</p>
+            <h1>Create account</h1>
+            <span>Start tracking your money in a few simple steps.</span>
+        </div>
+        <div>
             <?php if ($message): ?><div class="alert alert-<?php echo $messageType; ?>"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
             <form method="POST" id="registerForm" autocomplete="off">
-                <div class="mb-3"><label class="form-label">Username</label><input type="text" name="username" id="registerUsername" class="form-control" value="" autocomplete="off" maxlength="50" required></div>
-                <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" id="registerEmail" class="form-control" value="" autocomplete="off" maxlength="100" required></div>
-                <div class="mb-3"><label class="form-label">Password</label><input type="password" name="password" id="registerPassword" class="form-control" value="" autocomplete="new-password" minlength="8" required></div>
-                <div class="mb-3"><label class="form-label">Confirm password</label><input type="password" name="confirm_password" id="registerConfirmPassword" class="form-control" value="" autocomplete="new-password" minlength="8" required></div>
-                <button class="btn btn-primary w-100">Register</button>
+                <div class="mb-3"><label class="form-label">Username</label><input type="text" name="username" id="registerUsername" class="form-control" placeholder="Choose a username" value="" autocomplete="username" maxlength="50" required></div>
+                <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" id="registerEmail" class="form-control" placeholder="you@example.com" value="" autocomplete="email" maxlength="100" required></div>
+                <div class="mb-3"><label class="form-label">Password</label><input type="password" name="password" id="registerPassword" class="form-control" placeholder="At least 8 characters" value="" autocomplete="new-password" minlength="8" required></div>
+                <div class="mb-3"><label class="form-label">Confirm password</label><input type="password" name="confirm_password" id="registerConfirmPassword" class="form-control" placeholder="Repeat your password" value="" autocomplete="new-password" minlength="8" required></div>
+                <button class="btn btn-primary w-100 auth-submit"><i class="bi bi-person-plus"></i> Create account</button>
             </form>
             <p class="text-center mt-3 mb-0">Already registered? <a href="login.php">Login</a></p>
         </div>
-    </div>
+    </main>
 </div>
 <script src="app.js"></script>
 </body>
