@@ -4,6 +4,25 @@ $user_id = require_login();
 
 $message = '';
 $messageType = '';
+$csrfSessionKey = 'manage_categories_csrf_token';
+if (
+    !isset($_SESSION[$csrfSessionKey]) ||
+    !is_string($_SESSION[$csrfSessionKey]) ||
+    !preg_match('/^[a-f0-9]{64}$/', $_SESSION[$csrfSessionKey])
+) {
+    $_SESSION[$csrfSessionKey] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION[$csrfSessionKey];
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+$csrfValid = true;
+if ($isPost) {
+    $postedCsrfToken = $_POST['csrf_token'] ?? null;
+    $csrfValid = is_string($postedCsrfToken) && hash_equals($csrfToken, $postedCsrfToken);
+    if (!$csrfValid) {
+        $message = 'Your session could not be verified. Please reload the page and try again.';
+        $messageType = 'danger';
+    }
+}
 
 // ==========================================
 // LIST OF BOOTSTRAP ICONS FOR DROPDOWN
@@ -34,97 +53,161 @@ $iconList = [
 // ==========================================
 // HANDLE ADD CATEGORY
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_category'])) {
-    $category_name = htmlspecialchars(trim($_POST['category_name']));
-    $type = $_POST['type'];
-    $icon = htmlspecialchars(trim($_POST['icon']));
-    $color = htmlspecialchars(trim($_POST['color']));
-    $description = htmlspecialchars(trim($_POST['description']));
-    
-    if (empty($category_name)) {
-        $message = "⚠️ Category name is required.";
+if ($isPost && $csrfValid && isset($_POST['add_category'])) {
+    $category_name = is_string($_POST['category_name'] ?? null) ? trim($_POST['category_name']) : '';
+    $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : '';
+    $icon = is_string($_POST['icon'] ?? null) ? $_POST['icon'] : '';
+    $color = is_string($_POST['color'] ?? null) ? $_POST['color'] : '';
+    $description = is_string($_POST['description'] ?? null) ? trim($_POST['description']) : '';
+
+    if (
+        $category_name === '' ||
+        strlen($category_name) > 100 ||
+        !in_array($type, ['INCOME', 'EXPENSE'], true) ||
+        !array_key_exists($icon, $iconList) ||
+        !preg_match('/^#[0-9a-fA-F]{6}$/', $color)
+    ) {
+        $message = "⚠️ Enter a valid category name, type, icon, and color.";
         $messageType = "danger";
     } else {
-        $stmt = $conn->prepare("INSERT INTO categories (user_id, category_name, type, icon, color, description) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("isssss", $user_id, $category_name, $type, $icon, $color, $description);
-        
-        if ($stmt->execute()) {
+        $stmt = null;
+        try {
+            $stmt = $conn->prepare("INSERT INTO categories (user_id, category_name, type, icon, color, description) VALUES (?, ?, ?, ?, ?, ?)");
+            if (!$stmt || !$stmt->bind_param("isssss", $user_id, $category_name, $type, $icon, $color, $description) || !$stmt->execute()) {
+                throw new RuntimeException($stmt ? $stmt->error : $conn->error);
+            }
             $message = "✅ Category '{$category_name}' added successfully!";
             $messageType = "success";
-        } else {
-            $message = "❌ Error: " . $stmt->error;
+        } catch (Throwable $e) {
+            error_log('Category creation error: ' . $e->getMessage());
+            $message = 'Unable to add the category. Please try again.';
             $messageType = "danger";
+        } finally {
+            if ($stmt instanceof mysqli_stmt) {
+                $stmt->close();
+            }
         }
-        $stmt->close();
     }
 }
 
 // ==========================================
 // HANDLE EDIT CATEGORY
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['edit_category'])) {
-    $category_id = (int)$_POST['category_id'];
-    $category_name = htmlspecialchars(trim($_POST['category_name']));
-    $type = $_POST['type'];
-    $icon = htmlspecialchars(trim($_POST['icon']));
-    $color = htmlspecialchars(trim($_POST['color']));
-    $description = htmlspecialchars(trim($_POST['description']));
-    
-    if (empty($category_name)) {
-        $message = "⚠️ Category name is required.";
+if ($isPost && $csrfValid && isset($_POST['edit_category'])) {
+    $category_id = filter_var($_POST['category_id'] ?? null, FILTER_VALIDATE_INT);
+    $category_name = is_string($_POST['category_name'] ?? null) ? trim($_POST['category_name']) : '';
+    $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : '';
+    $icon = is_string($_POST['icon'] ?? null) ? $_POST['icon'] : '';
+    $color = is_string($_POST['color'] ?? null) ? $_POST['color'] : '';
+    $description = is_string($_POST['description'] ?? null) ? trim($_POST['description']) : '';
+
+    if (
+        !$category_id ||
+        $category_name === '' ||
+        strlen($category_name) > 100 ||
+        !in_array($type, ['INCOME', 'EXPENSE'], true) ||
+        !array_key_exists($icon, $iconList) ||
+        !preg_match('/^#[0-9a-fA-F]{6}$/', $color)
+    ) {
+        $message = "⚠️ Enter a valid category, type, icon, and color.";
         $messageType = "danger";
     } else {
-        $stmt = $conn->prepare("UPDATE categories SET category_name = ?, type = ?, icon = ?, color = ?, description = ? WHERE category_id = ? AND user_id = ?");
-        $stmt->bind_param("sssssii", $category_name, $type, $icon, $color, $description, $category_id, $user_id);
-        
-        if ($stmt->execute()) {
+        $stmt = null;
+        try {
+            $stmt = $conn->prepare("UPDATE categories SET category_name = ?, type = ?, icon = ?, color = ?, description = ? WHERE category_id = ? AND user_id = ?");
+            if (!$stmt || !$stmt->bind_param("sssssii", $category_name, $type, $icon, $color, $description, $category_id, $user_id) || !$stmt->execute()) {
+                throw new RuntimeException($stmt ? $stmt->error : $conn->error);
+            }
             $message = "✅ Category updated successfully!";
             $messageType = "success";
-        } else {
-            $message = "❌ Error: " . $stmt->error;
+        } catch (Throwable $e) {
+            error_log('Category update error: ' . $e->getMessage());
+            $message = 'Unable to update the category. Please try again.';
             $messageType = "danger";
+        } finally {
+            if ($stmt instanceof mysqli_stmt) {
+                $stmt->close();
+            }
         }
-        $stmt->close();
     }
 }
 
 // ==========================================
 // HANDLE DELETE CATEGORY
 // ==========================================
-if (isset($_GET['delete'])) {
-    $category_id = (int)$_GET['delete'];
-    
-    $checkStmt = $conn->prepare("SELECT COUNT(*) as count FROM transactions WHERE category_id = ?");
-    $checkStmt->bind_param("i", $category_id);
-    $checkStmt->execute();
-    $checkResult = $checkStmt->get_result();
-    $transCount = $checkResult->fetch_assoc()['count'];
-    $checkStmt->close();
-    
-    $budgetStmt = $conn->prepare("SELECT COUNT(*) as count FROM budgets WHERE category_id = ?");
-    $budgetStmt->bind_param("i", $category_id);
-    $budgetStmt->execute();
-    $budgetResult = $budgetStmt->get_result();
-    $budgetCount = $budgetResult->fetch_assoc()['count'];
-    $budgetStmt->close();
-    
-    $totalLinked = $transCount + $budgetCount;
-    
-    if ($totalLinked > 0) {
-        $message = "❌ Cannot delete this category! It has {$transCount} transaction(s) and {$budgetCount} budget(s) linked to it.";
-        $messageType = "danger";
+if ($isPost && $csrfValid && isset($_POST['delete_category'])) {
+    $category_id = filter_var($_POST['delete_category'], FILTER_VALIDATE_INT);
+    if (!$category_id) {
+        $message = 'The category could not be found.';
+        $messageType = 'danger';
     } else {
-        $stmt = $conn->prepare("DELETE FROM categories WHERE category_id = ? AND user_id = ?");
-        $stmt->bind_param("ii", $category_id, $user_id);
-        
-        if ($stmt->execute()) {
-            $message = "✅ Category deleted successfully!";
-            $messageType = "success";
-        } else {
-            $message = "❌ Error: " . $stmt->error;
-            $messageType = "danger";
+        $checkStmt = null;
+        $deleteStmt = null;
+        try {
+            $checkStmt = $conn->prepare("
+                SELECT
+                    (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.category_id) AS transaction_count,
+                    (SELECT COUNT(*) FROM budgets b WHERE b.category_id = c.category_id) AS budget_count,
+                    (SELECT COUNT(*) FROM recurring_transactions rt WHERE rt.category_id = c.category_id) AS recurring_count
+                FROM categories c
+                WHERE c.category_id = ? AND c.user_id = ?
+            ");
+            if (!$checkStmt || !$checkStmt->bind_param('ii', $category_id, $user_id) || !$checkStmt->execute()) {
+                throw new RuntimeException($checkStmt ? $checkStmt->error : $conn->error);
+            }
+            $checkResult = $checkStmt->get_result();
+            if (!$checkResult) {
+                throw new RuntimeException($checkStmt->error);
+            }
+            $references = $checkResult->fetch_assoc();
+            $checkResult->free();
+            $checkStmt->close();
+            $checkStmt = null;
+
+            if (!$references) {
+                $message = 'The category could not be found or is not available.';
+                $messageType = 'danger';
+            } elseif (
+                (int)$references['transaction_count'] > 0 ||
+                (int)$references['budget_count'] > 0 ||
+                (int)$references['recurring_count'] > 0
+            ) {
+                $message = sprintf(
+                    'Cannot delete this category because financial records still reference it (transactions: %d, budgets: %d, recurring: %d).',
+                    $references['transaction_count'],
+                    $references['budget_count'],
+                    $references['recurring_count']
+                );
+                $messageType = 'danger';
+            } else {
+                $deleteStmt = $conn->prepare("DELETE FROM categories WHERE category_id = ? AND user_id = ?");
+                if (!$deleteStmt || !$deleteStmt->bind_param('ii', $category_id, $user_id) || !$deleteStmt->execute()) {
+                    throw new RuntimeException($deleteStmt ? $deleteStmt->error : $conn->error, $deleteStmt ? $deleteStmt->errno : 0);
+                }
+                if ($deleteStmt->affected_rows !== 1) {
+                    $message = 'The category could not be found or is no longer available.';
+                    $messageType = 'danger';
+                } else {
+                    $message = 'Category deleted successfully.';
+                    $messageType = 'success';
+                }
+                $deleteStmt->close();
+                $deleteStmt = null;
+            }
+        } catch (Throwable $e) {
+            error_log('Category deletion error: ' . $e->getMessage());
+            $message = (int)$e->getCode() === 1451
+                ? 'Cannot delete this category because financial records still reference it.'
+                : 'Unable to delete the category. Please try again.';
+            $messageType = 'danger';
+        } finally {
+            if ($checkStmt instanceof mysqli_stmt) {
+                $checkStmt->close();
+            }
+            if ($deleteStmt instanceof mysqli_stmt) {
+                $deleteStmt->close();
+            }
         }
-        $stmt->close();
     }
 }
 
@@ -149,7 +232,8 @@ if (isset($_GET['edit'])) {
 // ==========================================
 $catStmt = $conn->prepare("SELECT c.*,
                            (SELECT COUNT(*) FROM transactions WHERE category_id = c.category_id) as transaction_count,
-                           (SELECT COUNT(*) FROM budgets WHERE category_id = c.category_id) as budget_count
+                           (SELECT COUNT(*) FROM budgets WHERE category_id = c.category_id) as budget_count,
+                           (SELECT COUNT(*) FROM recurring_transactions WHERE category_id = c.category_id) as recurring_count
                            FROM categories c
                            WHERE c.user_id = ?
                            ORDER BY c.type, c.category_name");
@@ -205,7 +289,7 @@ $catResult = $catStmt->get_result();
     <!-- Alert Messages -->
     <?php if($message): ?>
         <div class="alert alert-<?php echo $messageType; ?> alert-dismissible fade show" role="alert">
-            <?php echo $message; ?>
+            <?php echo htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
@@ -219,6 +303,7 @@ $catResult = $catStmt->get_result();
         </div>
         <div class="card-body">
             <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                 <?php if($editData): ?>
                     <input type="hidden" name="category_id" value="<?php echo $editData['category_id']; ?>">
                 <?php endif; ?>
@@ -328,7 +413,7 @@ $catResult = $catStmt->get_result();
                             <?php 
                             $count = 1;
                             while($cat = $catResult->fetch_assoc()): 
-                                $totalLinked = $cat['transaction_count'] + $cat['budget_count'];
+                                $totalLinked = (int)$cat['transaction_count'] + (int)$cat['budget_count'] + (int)$cat['recurring_count'];
                             ?>
                                 <tr class="category-row">
                                     <td><?php echo $count++; ?></td>
@@ -355,7 +440,7 @@ $catResult = $catStmt->get_result();
                                             <?php echo $totalLinked; ?>
                                         </span>
                                         <?php if($totalLinked > 0): ?>
-                                            <small class="text-muted d-block">(T:<?php echo $cat['transaction_count']; ?> B:<?php echo $cat['budget_count']; ?>)</small>
+                                            <small class="text-muted d-block">(T:<?php echo $cat['transaction_count']; ?> B:<?php echo $cat['budget_count']; ?> R:<?php echo $cat['recurring_count']; ?>)</small>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
@@ -365,12 +450,15 @@ $catResult = $catStmt->get_result();
                                         </a>
                                         <!-- Delete Button -->
                                         <?php if($totalLinked == 0): ?>
-                                            <a href="manage_categories.php?delete=<?php echo $cat['category_id']; ?>" class="btn btn-sm btn-outline-danger" 
-                                               data-confirm="Are you sure you want to delete this category? This action cannot be undone." title="Delete Category">
-                                                <i class="bi bi-trash"></i>
-                                            </a>
+                                            <form method="POST" action="manage_categories.php" class="d-inline">
+                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
+                                                <button type="submit" name="delete_category" value="<?php echo (int)$cat['category_id']; ?>" class="btn btn-sm btn-outline-danger"
+                                                        data-confirm="Are you sure you want to delete this category?" title="Delete Category">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
                                         <?php else: ?>
-                                            <button class="btn btn-sm btn-outline-secondary" disabled title="Cannot delete - has <?php echo $totalLinked; ?> linked item(s)">
+                                            <button class="btn btn-sm btn-outline-secondary" disabled title="Cannot delete - has linked financial records">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         <?php endif; ?>
@@ -392,7 +480,7 @@ $catResult = $catStmt->get_result();
     <!-- Quick Info -->
     <div class="alert alert-info mt-3" role="alert">
         <i class="bi bi-info-circle"></i> 
-        <strong>Note:</strong> You cannot delete a category if it has any <strong>Transactions</strong> (T) or <strong>Budgets</strong> (B) linked to it. 
+        <strong>Note:</strong> You cannot delete a category if it has linked transactions (T), budgets (B), or recurring transactions (R).
         The <strong>"Linked"</strong> column shows the total count.
     </div>
 </div>

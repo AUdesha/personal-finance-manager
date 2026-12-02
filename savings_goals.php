@@ -4,11 +4,30 @@ $user_id = require_login();
 
 $message = '';
 $messageType = '';
+$csrfSessionKey = 'savings_goals_csrf_token';
+if (
+    !isset($_SESSION[$csrfSessionKey]) ||
+    !is_string($_SESSION[$csrfSessionKey]) ||
+    !preg_match('/^[a-f0-9]{64}$/', $_SESSION[$csrfSessionKey])
+) {
+    $_SESSION[$csrfSessionKey] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION[$csrfSessionKey];
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+$csrfValid = true;
+if ($isPost) {
+    $postedCsrfToken = $_POST['csrf_token'] ?? null;
+    $csrfValid = is_string($postedCsrfToken) && hash_equals($csrfToken, $postedCsrfToken);
+    if (!$csrfValid) {
+        $message = 'Your session could not be verified. Please reload the page and try again.';
+        $messageType = 'danger';
+    }
+}
 
 // ==========================================
 // HANDLE ADD GOAL
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_goal'])) {
+if ($isPost && $csrfValid && isset($_POST['add_goal'])) {
     $goal_name = htmlspecialchars(trim($_POST['goal_name']));
     $target_amount = (float)$_POST['target_amount'];
     $current_amount = isset($_POST['current_amount']) ? (float)$_POST['current_amount'] : 0;
@@ -25,7 +44,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_goal'])) {
             $message = "✅ Goal '{$goal_name}' created successfully!";
             $messageType = "success";
         } else {
-            $message = "❌ Error: " . $stmt->error;
+            error_log('Savings goal creation failed: ' . $stmt->error);
+            $message = 'Unable to create the savings goal. Please try again.';
             $messageType = "danger";
         }
         $stmt->close();
@@ -35,7 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_goal'])) {
 // ==========================================
 // HANDLE EDIT GOAL
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['edit_goal'])) {
+if ($isPost && $csrfValid && isset($_POST['edit_goal'])) {
     $goal_id = (int)$_POST['goal_id'];
     $goal_name = htmlspecialchars(trim($_POST['goal_name']));
     $target_amount = (float)$_POST['target_amount'];
@@ -53,7 +73,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['edit_goal'])) {
             $message = "✅ Goal updated successfully!";
             $messageType = "success";
         } else {
-            $message = "❌ Error: " . $stmt->error;
+            error_log('Savings goal update failed: ' . $stmt->error);
+            $message = 'Unable to update the savings goal. Please try again.';
             $messageType = "danger";
         }
         $stmt->close();
@@ -63,7 +84,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['edit_goal'])) {
 // ==========================================
 // HANDLE QUICK DEPOSIT (Add money to goal)
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['deposit_goal'])) {
+if ($isPost && $csrfValid && isset($_POST['deposit_goal'])) {
     $goal_id = (int)$_POST['goal_id'];
     $deposit_amount = (float)$_POST['deposit_amount'];
     
@@ -78,7 +99,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['deposit_goal'])) {
             $message = "✅ LKR " . number_format($deposit_amount, 2) . " added to your goal!";
             $messageType = "success";
         } else {
-            $message = "❌ Error: " . $stmt->error;
+            error_log('Savings goal deposit failed: ' . $stmt->error);
+            $message = 'Unable to add to the savings goal. Please try again.';
             $messageType = "danger";
         }
         $stmt->close();
@@ -88,8 +110,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['deposit_goal'])) {
 // ==========================================
 // HANDLE DELETE GOAL
 // ==========================================
-if (isset($_GET['delete'])) {
-    $goal_id = (int)$_GET['delete'];
+if ($isPost && $csrfValid && isset($_POST['delete_goal'])) {
+    $goal_id = (int)$_POST['delete_goal'];
     
     $stmt = $conn->prepare("DELETE FROM savings_goals WHERE goal_id = ? AND user_id = ?");
     $stmt->bind_param("ii", $goal_id, $user_id);
@@ -98,7 +120,8 @@ if (isset($_GET['delete'])) {
         $message = "✅ Goal deleted successfully!";
         $messageType = "success";
     } else {
-        $message = "❌ Error: " . $stmt->error;
+        error_log('Savings goal deletion failed: ' . $stmt->error);
+        $message = 'Unable to delete the savings goal. Please try again.';
         $messageType = "danger";
     }
     $stmt->close();
@@ -187,7 +210,7 @@ $goalsResult = $goalsStmt->get_result();
     <!-- Alert Messages -->
     <?php if($message): ?>
         <div class="alert alert-<?php echo $messageType; ?> alert-dismissible fade show" role="alert">
-            <?php echo $message; ?>
+            <?php echo htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
@@ -201,6 +224,7 @@ $goalsResult = $goalsStmt->get_result();
         </div>
         <div class="card-body">
             <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                 <?php if($editData): ?>
                     <input type="hidden" name="goal_id" value="<?php echo $editData['goal_id']; ?>">
                 <?php endif; ?>
@@ -323,6 +347,7 @@ $goalsResult = $goalsStmt->get_result();
                         <!-- QUICK DEPOSIT FORM (Add Money) -->
                         <!-- ========================================== -->
                         <form method="POST" action="savings_goals.php" class="deposit-form mt-2">
+                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                             <input type="hidden" name="goal_id" value="<?php echo $goal['goal_id']; ?>">
                             <div class="input-group input-group-sm" style="width: 100%;">
                                 <span class="input-group-text">+ LKR</span>
@@ -340,10 +365,13 @@ $goalsResult = $goalsStmt->get_result();
                             <a href="savings_goals.php?edit=<?php echo $goal['goal_id']; ?>" class="btn btn-sm btn-outline-primary">
                                 <i class="bi bi-pencil"></i> Edit
                             </a>
-                            <a href="savings_goals.php?delete=<?php echo $goal['goal_id']; ?>" class="btn btn-sm btn-outline-danger" 
-                               data-confirm="Delete this goal? All progress will be lost.">
-                                <i class="bi bi-trash"></i> Delete
-                            </a>
+                            <form method="POST" action="savings_goals.php" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
+                                <button type="submit" name="delete_goal" value="<?php echo (int)$goal['goal_id']; ?>" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Delete this goal? All progress will be lost.">
+                                    <i class="bi bi-trash"></i> Delete
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>

@@ -1544,7 +1544,7 @@ button:focus-visible {
     color: var(--primary);
 }
 
-.section-heading a {
+.section-heading a:not(.btn) {
     color: var(--primary);
     font-size: 12px;
     font-weight: 700;

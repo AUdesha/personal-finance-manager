@@ -4,96 +4,216 @@ $user_id = require_login();
 
 $message = '';
 $messageType = '';
+if (!empty($_SESSION['manage_accounts_update_success'])) {
+    unset($_SESSION['manage_accounts_update_success']);
+    $message = 'Account updated successfully.';
+    $messageType = 'success';
+}
+$csrfSessionKey = 'manage_accounts_csrf_token';
+if (
+    !isset($_SESSION[$csrfSessionKey]) ||
+    !is_string($_SESSION[$csrfSessionKey]) ||
+    !preg_match('/^[a-f0-9]{64}$/', $_SESSION[$csrfSessionKey])
+) {
+    $_SESSION[$csrfSessionKey] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION[$csrfSessionKey];
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+$csrfValid = true;
+if ($isPost) {
+    $postedCsrfToken = $_POST['csrf_token'] ?? null;
+    $csrfValid = is_string($postedCsrfToken) && hash_equals($csrfToken, $postedCsrfToken);
+    if (!$csrfValid) {
+        $message = 'Your session could not be verified. Please reload the page and try again.';
+        $messageType = 'danger';
+    }
+}
 
 // ==========================================
 // HANDLE ADD ACCOUNT
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_account'])) {
-    $account_name = htmlspecialchars(trim($_POST['account_name']));
-    $account_type = htmlspecialchars(trim($_POST['account_type']));
-    
-    if (empty($account_name)) {
-        $message = "⚠️ Account name is required.";
+if ($isPost && $csrfValid && isset($_POST['add_account'])) {
+    $account_name = is_string($_POST['account_name'] ?? null) ? trim($_POST['account_name']) : '';
+    $account_type = is_string($_POST['account_type'] ?? null) ? trim($_POST['account_type']) : '';
+    $validAccountTypes = ['Cash', 'Savings', 'Bank', 'Wallet', 'Fixed Deposit', 'Other'];
+
+    if ($account_name === '' || strlen($account_name) > 100 || !in_array($account_type, $validAccountTypes, true)) {
+        $message = 'Enter a valid account name and type.';
         $messageType = "danger";
     } else {
-        $stmt = $conn->prepare("INSERT INTO accounts (user_id, account_name, account_type, current_balance) VALUES (?, ?, ?, 0.00)");
-        $stmt->bind_param("iss", $user_id, $account_name, $account_type);
-        
-        if ($stmt->execute()) {
+        $stmt = null;
+        try {
+            $stmt = $conn->prepare("INSERT INTO accounts (user_id, account_name, account_type, current_balance) VALUES (?, ?, ?, 0.00)");
+            if (!$stmt || !$stmt->bind_param("iss", $user_id, $account_name, $account_type) || !$stmt->execute()) {
+                throw new RuntimeException($stmt ? $stmt->error : $conn->error);
+            }
             $message = "✅ Account '{$account_name}' added successfully!";
             $messageType = "success";
-        } else {
-            $message = "❌ Error: " . $stmt->error;
+        } catch (Throwable $e) {
+            error_log('Account creation error: ' . $e->getMessage());
+            $message = 'Unable to add the account. Please try again.';
             $messageType = "danger";
+        } finally {
+            if ($stmt instanceof mysqli_stmt) {
+                $stmt->close();
+            }
         }
-        $stmt->close();
     }
 }
 
 // ==========================================
 // HANDLE EDIT ACCOUNT
 // ==========================================
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['edit_account'])) {
-    $account_id = (int)$_POST['account_id'];
-    $account_name = htmlspecialchars(trim($_POST['account_name']));
-    $account_type = htmlspecialchars(trim($_POST['account_type']));
-    
-    if (empty($account_name)) {
-        $message = "⚠️ Account name is required.";
+if ($isPost && $csrfValid && isset($_POST['edit_account'])) {
+    $account_id = filter_var(
+        $_POST['account_id'] ?? null,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
+    $account_name = is_string($_POST['account_name'] ?? null) ? trim($_POST['account_name']) : '';
+    $account_type = is_string($_POST['account_type'] ?? null) ? trim($_POST['account_type']) : '';
+    $validAccountTypes = ['Cash', 'Savings', 'Bank', 'Wallet', 'Fixed Deposit', 'Other'];
+
+    if ($account_id === false || $account_name === '' || strlen($account_name) > 100 || !in_array($account_type, $validAccountTypes, true)) {
+        $message = 'Enter a valid account, name, and type.';
         $messageType = "danger";
     } else {
-        $stmt = $conn->prepare("UPDATE accounts SET account_name = ?, account_type = ? WHERE account_id = ? AND user_id = ?");
-        $stmt->bind_param("ssii", $account_name, $account_type, $account_id, $user_id);
-        
-        if ($stmt->execute()) {
-            $message = "✅ Account updated successfully!";
-            $messageType = "success";
-        } else {
-            $message = "❌ Error: " . $stmt->error;
+        $stmt = null;
+        $checkStmt = null;
+        $updateSucceeded = false;
+        try {
+            $stmt = $conn->prepare("UPDATE accounts SET account_name = ?, account_type = ? WHERE account_id = ? AND user_id = ?");
+            if (!$stmt || !$stmt->bind_param("ssii", $account_name, $account_type, $account_id, $user_id) || !$stmt->execute()) {
+                throw new RuntimeException($stmt ? $stmt->error : $conn->error);
+            }
+            if ($stmt->affected_rows < 0 || $stmt->affected_rows > 1) {
+                throw new RuntimeException('Account update affected an unexpected number of rows.');
+            }
+
+            if ($stmt->affected_rows === 0) {
+                $stmt->close();
+                $stmt = null;
+                $checkStmt = $conn->prepare("SELECT account_id FROM accounts WHERE account_id = ? AND user_id = ?");
+                if (!$checkStmt || !$checkStmt->bind_param("ii", $account_id, $user_id) || !$checkStmt->execute()) {
+                    throw new RuntimeException($checkStmt ? $checkStmt->error : $conn->error);
+                }
+                $checkResult = $checkStmt->get_result();
+                if (!$checkResult) {
+                    throw new RuntimeException($checkStmt->error);
+                }
+                $updateSucceeded = $checkResult->num_rows === 1;
+                $checkResult->free();
+                $checkStmt->close();
+                $checkStmt = null;
+            } else {
+                $updateSucceeded = true;
+            }
+
+            if (!$updateSucceeded) {
+                $message = 'The account could not be found or is no longer available.';
+                $messageType = 'danger';
+            }
+        } catch (Throwable $e) {
+            error_log('Account update error: ' . $e->getMessage());
+            $message = 'Unable to update the account. Please try again.';
             $messageType = "danger";
+        } finally {
+            if ($stmt instanceof mysqli_stmt) {
+                $stmt->close();
+            }
+            if ($checkStmt instanceof mysqli_stmt) {
+                $checkStmt->close();
+            }
         }
-        $stmt->close();
+
+        if ($updateSucceeded) {
+            $_SESSION['manage_accounts_update_success'] = true;
+            $_SESSION[$csrfSessionKey] = bin2hex(random_bytes(32));
+            header('Location: manage_accounts.php');
+            exit();
+        }
     }
 }
 
 // ==========================================
 // HANDLE DELETE ACCOUNT
 // ==========================================
-if (isset($_GET['delete'])) {
-    $account_id = (int)$_GET['delete'];
-    
-    // Check if there are any transactions linked to this account
-    $checkStmt = $conn->prepare("SELECT COUNT(*) as count FROM transactions WHERE account_id = ?");
-    $checkStmt->bind_param("i", $account_id);
-    $checkStmt->execute();
-    $checkResult = $checkStmt->get_result();
-    $count = $checkResult->fetch_assoc()['count'];
-    $checkStmt->close();
-
-    // Check if there are any transfers linked to this account
-    $transferStmt = $conn->prepare("SELECT COUNT(*) as count FROM transfers WHERE from_account_id = ? OR to_account_id = ?");
-    $transferStmt->bind_param("ii", $account_id, $account_id);
-    $transferStmt->execute();
-    $transferResult = $transferStmt->get_result();
-    $transferCount = $transferResult->fetch_assoc()['count'];
-    $transferStmt->close();
-    
-    if ($count > 0 || $transferCount > 0) {
-        $message = "❌ Cannot delete this account! It has {$count} transaction(s) and {$transferCount} transfer record(s) linked to it. Please remove those first.";
-        $messageType = "danger";
+if ($isPost && $csrfValid && isset($_POST['delete_account'])) {
+    $account_id = filter_var($_POST['delete_account'], FILTER_VALIDATE_INT);
+    if (!$account_id) {
+        $message = 'The account could not be found.';
+        $messageType = 'danger';
     } else {
-        // Safe to delete
-        $stmt = $conn->prepare("DELETE FROM accounts WHERE account_id = ? AND user_id = ?");
-        $stmt->bind_param("ii", $account_id, $user_id);
-        
-        if ($stmt->execute()) {
-            $message = "✅ Account deleted successfully!";
-            $messageType = "success";
-        } else {
-            $message = "❌ Error: " . $stmt->error;
-            $messageType = "danger";
+        $checkStmt = null;
+        $deleteStmt = null;
+        try {
+            $checkStmt = $conn->prepare("
+                SELECT
+                    a.current_balance <> 0 AS has_balance,
+                    (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.account_id) AS transaction_count,
+                    (SELECT COUNT(*) FROM transfers tr
+                     WHERE tr.from_account_id = a.account_id OR tr.to_account_id = a.account_id) AS transfer_count,
+                    (SELECT COUNT(*) FROM recurring_transactions rt WHERE rt.account_id = a.account_id) AS recurring_count
+                FROM accounts a
+                WHERE a.account_id = ? AND a.user_id = ?
+            ");
+            if (!$checkStmt || !$checkStmt->bind_param('ii', $account_id, $user_id) || !$checkStmt->execute()) {
+                throw new RuntimeException($checkStmt ? $checkStmt->error : $conn->error);
+            }
+            $checkResult = $checkStmt->get_result();
+            if (!$checkResult) {
+                throw new RuntimeException($checkStmt->error);
+            }
+            $references = $checkResult->fetch_assoc();
+            $checkResult->free();
+            $checkStmt->close();
+            $checkStmt = null;
+
+            if (!$references) {
+                $message = 'The account could not be found or is not available.';
+                $messageType = 'danger';
+            } elseif (
+                (int)$references['transaction_count'] > 0 ||
+                (int)$references['transfer_count'] > 0 ||
+                (int)$references['recurring_count'] > 0 ||
+                (int)$references['has_balance'] === 1
+            ) {
+                $message = sprintf(
+                    'Cannot delete this account because it has a balance or linked financial records (transactions: %d, transfers: %d, recurring: %d).',
+                    $references['transaction_count'],
+                    $references['transfer_count'],
+                    $references['recurring_count']
+                );
+                $messageType = 'danger';
+            } else {
+                $deleteStmt = $conn->prepare("DELETE FROM accounts WHERE account_id = ? AND user_id = ?");
+                if (!$deleteStmt || !$deleteStmt->bind_param('ii', $account_id, $user_id) || !$deleteStmt->execute()) {
+                    throw new RuntimeException($deleteStmt ? $deleteStmt->error : $conn->error, $deleteStmt ? $deleteStmt->errno : 0);
+                }
+                if ($deleteStmt->affected_rows !== 1) {
+                    $message = 'The account could not be found or is no longer available.';
+                    $messageType = 'danger';
+                } else {
+                    $message = 'Account deleted successfully.';
+                    $messageType = 'success';
+                }
+                $deleteStmt->close();
+                $deleteStmt = null;
+            }
+        } catch (Throwable $e) {
+            error_log('Account deletion error: ' . $e->getMessage());
+            $message = (int)$e->getCode() === 1451
+                ? 'Cannot delete this account because financial records still reference it.'
+                : 'Unable to delete the account. Please try again.';
+            $messageType = 'danger';
+        } finally {
+            if ($checkStmt instanceof mysqli_stmt) {
+                $checkStmt->close();
+            }
+            if ($deleteStmt instanceof mysqli_stmt) {
+                $deleteStmt->close();
+            }
         }
-        $stmt->close();
     }
 }
 
@@ -117,7 +237,9 @@ if (isset($_GET['edit'])) {
 // FETCH ALL ACCOUNTS FOR DISPLAY
 // ==========================================
 $accountsStmt = $conn->prepare("SELECT a.*,
-                                (SELECT COUNT(*) FROM transactions WHERE account_id = a.account_id) as transaction_count
+                                (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.account_id) as transaction_count,
+                                (SELECT COUNT(*) FROM transfers tr WHERE tr.from_account_id = a.account_id OR tr.to_account_id = a.account_id) as transfer_count,
+                                (SELECT COUNT(*) FROM recurring_transactions rt WHERE rt.account_id = a.account_id) as recurring_count
                                 FROM accounts a
                                 WHERE a.user_id = ?
                                 ORDER BY a.account_name");
@@ -161,8 +283,8 @@ $accountsResult = $accountsStmt->get_result();
 
     <!-- Alert Messages -->
     <?php if($message): ?>
-        <div class="alert alert-<?php echo $messageType; ?> alert-dismissible fade show" role="alert">
-            <?php echo $message; ?>
+        <div class="alert alert-<?php echo htmlspecialchars($messageType, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?> alert-dismissible fade show" role="alert">
+        <?php echo htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
@@ -172,10 +294,11 @@ $accountsResult = $accountsStmt->get_result();
     <!-- ========================================== -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-white fw-bold">
-            <?php echo ($editData) ? '✏️ Edit Account' : '➕ Add New Account'; ?>
+            <?php echo $editData ? '✏️ Edit Account' : '➕ Add New Account'; ?>
         </div>
         <div class="card-body">
-            <form method="POST">
+            <form method="POST" action="<?php echo $editData ? 'manage_accounts.php?edit=' . (int)$editData['account_id'] : 'manage_accounts.php'; ?>">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                 <?php if($editData): ?>
                     <input type="hidden" name="account_id" value="<?php echo $editData['account_id']; ?>">
                 <?php endif; ?>
@@ -185,7 +308,7 @@ $accountsResult = $accountsStmt->get_result();
                         <label class="form-label fw-bold">Account Name</label>
                         <input type="text" name="account_name" class="form-control" 
                                placeholder="e.g., Wallet, Fixed Deposit" 
-                               value="<?php echo ($editData) ? htmlspecialchars($editData['account_name']) : ''; ?>" required>
+                               value="<?php echo $editData ? htmlspecialchars($editData['account_name']) : ''; ?>" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-bold">Account Type</label>
@@ -242,7 +365,11 @@ $accountsResult = $accountsStmt->get_result();
                         <tbody>
                             <?php 
                             $count = 1;
-                            while($acc = $accountsResult->fetch_assoc()): 
+                            while($acc = $accountsResult->fetch_assoc()):
+                                $hasLinkedRecords = (int)$acc['transaction_count'] > 0
+                                    || (int)$acc['transfer_count'] > 0
+                                    || (int)$acc['recurring_count'] > 0
+                                    || (float)$acc['current_balance'] != 0.0;
                                 // Badge color for type
                                 $typeBadge = 'badge-neutral';
                                 if($acc['account_type'] == 'Savings' || $acc['account_type'] == 'Fixed Deposit') {
@@ -269,13 +396,16 @@ $accountsResult = $accountsStmt->get_result();
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                         <!-- Delete Button -->
-                                        <?php if($acc['transaction_count'] == 0): ?>
-                                            <a href="manage_accounts.php?delete=<?php echo $acc['account_id']; ?>" class="btn btn-sm btn-outline-danger" 
-                                               data-confirm="Are you sure you want to delete this account? This action cannot be undone." title="Delete Account">
-                                                <i class="bi bi-trash"></i>
-                                            </a>
+                                        <?php if(!$hasLinkedRecords): ?>
+                                            <form method="POST" action="manage_accounts.php" class="d-inline">
+                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
+                                                <button type="submit" name="delete_account" value="<?php echo (int)$acc['account_id']; ?>" class="btn btn-sm btn-outline-danger"
+                                                        data-confirm="Are you sure you want to delete this account?" title="Delete Account">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
                                         <?php else: ?>
-                                            <button class="btn btn-sm btn-outline-secondary" disabled title="Cannot delete - has <?php echo $acc['transaction_count']; ?> transaction(s)">
+                                            <button class="btn btn-sm btn-outline-secondary" disabled title="Cannot delete - has a balance or linked financial records">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         <?php endif; ?>
@@ -297,8 +427,7 @@ $accountsResult = $accountsStmt->get_result();
     <!-- Quick Info -->
     <div class="alert alert-info mt-3" role="alert">
         <i class="bi bi-info-circle"></i> 
-        <strong>Note:</strong> You cannot delete an account if it has any transactions linked to it. 
-        The <strong>"Transactions"</strong> column shows how many transactions are linked to each account.
+        <strong>Note:</strong> Accounts with a balance, transactions, transfers, or recurring transactions cannot be deleted.
     </div>
 </div>
 
