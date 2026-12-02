@@ -1,4 +1,3 @@
-/.env
 
 # Node / build artifacts (optional)
 node_modules/
@@ -14,3 +13,12 @@ uploads/
 *.sql
 !database_schema.sql
 !migrations/*.sql
+# Private configuration
+/.env
+/mail_config.php
+
+# User-uploaded files
+/uploads/
+
+# Log files
+*.log
