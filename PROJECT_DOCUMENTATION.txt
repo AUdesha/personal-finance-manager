@@ -9,9 +9,10 @@ expenses, accounts, budgets, transfers, categories, notifications, and savings g
 PHP, MySQL, HTML, CSS, JavaScript, Bootstrap, Bootstrap Icons, and PHPMailer.
 
 3. Database normalization
-The schema uses 3NF. Entities are separated into users, accounts, categories,
-transactions, budgets, notifications, savings goals, password reset records, and transfers.
-Each table has a primary key. Foreign keys represent relationships and prevent orphan data.
+The schema uses 3NF. Its 10 tables are users, accounts, categories, transactions,
+budgets, notifications, savings goals, password resets, transfers, and recurring
+transactions. Each table has a primary key. Foreign keys represent relationships and
+prevent orphan data.
 
 4. Example relationships
 - One user has many accounts.
@@ -20,6 +21,7 @@ Each table has a primary key. Foreign keys represent relationships and prevent o
 - One category can have a budget for many months.
 - One user can have many savings goals.
 - A transfer has a source account and destination account.
+- A recurring transaction belongs to a user, account, and category.
 
 5. CRUD evidence
 - Accounts: add, view, edit, delete in manage_accounts.php.

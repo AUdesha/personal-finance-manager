@@ -69,10 +69,11 @@ The database is in Third Normal Form (3NF):
 
 Main tables:
 `users`, `accounts`, `categories`, `transactions`, `budgets`, `notifications`,
-`savings_goals`, `password_resets`, and `transfers`.
+`savings_goals`, `password_resets`, `transfers`, and `recurring_transactions` (10 tables).
 
 Relationships include one-to-many user-to-account/category/transaction/budget/goal links,
-one-to-many account-to-transfer links, and transaction links to both account and category.
+one-to-many account-to-transfer links, transaction links to both account and category,
+and recurring transaction links to a user, account, and category.
 
 ## Validation and security
 
